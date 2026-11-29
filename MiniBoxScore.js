@@ -1,5 +1,7 @@
-const dbDebug = false;
-const dbDebugDetail = false;
+// Debug flags use script-specific names so they can't collide with globals
+// (e.g. dbDebug) already declared by the MFLscripts framework on the page.
+var mflBoxDbg = false;
+var mflBoxDbgDetail = false;
 
 if(void 0 === mini_offseason_hide) var mini_offseason_hide = !1;
 if(void 0 === deactivate_all_offseason) var deactivate_all_offseason = !1;
@@ -66,13 +68,13 @@ else
     {
         if(mflBoxJSON_matchups = [], mflBoxActiveWeek === mflBoxCurrentWeek)
         {
-            if(mflBoxCurrentLiveScoring) return dbDebug && (dbDebugDetail ? console.log("Api Call: liveScoring App:Mini-Scoreboard Week:" + mflBoxActiveWeek) : console.log("Api Call")), fetch(`${baseURLDynamic}/${year}/export?TYPE=liveScoring&L=${league_id}&W=${mflBoxActiveWeek}&DETAILS=1&JSON=1`).then((function(e)
+            if(mflBoxCurrentLiveScoring) return mflBoxDbg && (mflBoxDbgDetail ? console.log("Api Call: liveScoring App:Mini-Scoreboard Week:" + mflBoxActiveWeek) : console.log("Api Call")), fetch(`${baseURLDynamic}/${year}/export?TYPE=liveScoring&L=${league_id}&W=${mflBoxActiveWeek}&DETAILS=1&JSON=1`).then((function(e)
             {
                 if(e.ok) return e.json();
                 throw new Error("Network response was not ok.")
             })).then((function(e)
             {
-                if(e.liveScoring.hasOwnProperty("matchup") && (e.liveScoring.matchup.hasOwnProperty("franchise") ? (mflBoxJSON_matchups.matchup = new Array, mflBoxJSON_matchups.matchup.push(e.liveScoring.matchup)) : mflBoxJSON_matchups.matchup = e.liveScoring.matchup), e.liveScoring.hasOwnProperty("franchise") && (e.liveScoring.hasOwnProperty("id") ? (mflBoxJSON_matchups.franchise = new Array, mflBoxJSON_matchups.franchise.push(e.liveScoring.franchise)) : mflBoxJSON_matchups.franchise = e.liveScoring.franchise), mflBoxIncludeTiebreaker)
+                if(e.liveScoring.hasOwnProperty("matchup") && (e.liveScoring.matchup.hasOwnProperty("franchise") ? (mflBoxJSON_matchups.matchup = new Array, mflBoxJSON_matchups.matchup.push(e.liveScoring.matchup)) : mflBoxJSON_matchups.matchup = e.liveScoring.matchup), e.liveScoring.hasOwnProperty("franchise") && (e.liveScoring.franchise.hasOwnProperty("id") ? (mflBoxJSON_matchups.franchise = new Array, mflBoxJSON_matchups.franchise.push(e.liveScoring.franchise)) : mflBoxJSON_matchups.franchise = e.liveScoring.franchise), mflBoxIncludeTiebreaker)
                 {
                     var a = mflBoxActiveWeek;
                     a > endWeek && (a = endWeek);
@@ -132,7 +134,7 @@ else
             if(reportDb_ar.nflSchedule.timestamp === cacheDaily && reportDb_ar.nflSchedule.ar.hasOwnProperty("w_" + mflBoxActiveWeek)) return doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = JSON.parse(reportDb_ar.nflSchedule.ar["w_" + mflBoxActiveWeek]).nflSchedule), !0
         }
         else if(!1 !== cacheResponse("cache_nflSchedule-" + mflBoxActiveWeek + "_" + year + "_" + cacheDaily)) return doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = JSON.parse(cacheResponse("cache_nflSchedule-" + mflBoxActiveWeek + "_" + year + "_" + cacheDaily)).nflSchedule), !0;
-        dbDebug && (dbDebugDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + mflBoxActiveWeek) : console.log("Api Call"));
+        mflBoxDbg && (mflBoxDbgDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + mflBoxActiveWeek) : console.log("Api Call"));
         try
         {
             await reportNflScheduleAPI(mflBoxActiveWeek), doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = reportNflSchedule_ar["w_" + mflBoxActiveWeek].nflSchedule)
@@ -169,7 +171,7 @@ else
         if(mflBoxJSON_projectedScoresWeek.hasOwnProperty(`w_${mflBoxActiveWeek}`)) mflBoxJSON_projectedScores = mflBoxJSON_projectedScoresWeek[`w_${mflBoxActiveWeek}`];
         else
         {
-            dbDebug && (dbDebugDetail ? console.log(`Api Call: projectedScores App:Mini-Boxscore Week:${mflBoxActiveWeek}`) : console.log("Api Call"));
+            mflBoxDbg && (mflBoxDbgDetail ? console.log(`Api Call: projectedScores App:Mini-Boxscore Week:${mflBoxActiveWeek}`) : console.log("Api Call"));
             try
             {
                 await reportProjectedScoresAPI(mflBoxActiveWeek);
@@ -339,7 +341,7 @@ else
                 }
             }
         }
-        else
+        else if(mflBoxJSON_matchups.hasOwnProperty("franchise"))
         {
             mflBoxIsAllPlay = !0;
             for(l = 0; l < mflBoxJSON_matchups.franchise.length; l++)
@@ -605,7 +607,7 @@ else
         }
         if(!a)
         {
-            dbDebug && (dbDebugDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + (mflBoxActiveWeek + 1)) : console.log("Api Call"));
+            mflBoxDbg && (mflBoxDbgDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + (mflBoxActiveWeek + 1)) : console.log("Api Call"));
             try
             {
                 await reportNflScheduleAPI(mflBoxActiveWeek + 1);
