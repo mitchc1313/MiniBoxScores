@@ -3,6 +3,45 @@
 var mflBoxDbg = false;
 var mflBoxDbgDetail = false;
 
+// ---- Framework-safe data helpers (MFLscripts no longer exposes reportDbSupported etc.) ----
+function mflBoxBase(){ return (typeof baseURLDynamic !== "undefined" && baseURLDynamic) ? baseURLDynamic : window.location.origin; }
+function mflBoxCachedNflSchedule(w){
+    try{
+        if(typeof reportDbSupported !== "undefined" && reportDbSupported && !(typeof dbDisabled !== "undefined" && dbDisabled) && typeof reportDb_ar !== "undefined" && reportDb_ar.nflSchedule && reportDb_ar.nflSchedule.timestamp === cacheDaily && reportDb_ar.nflSchedule.ar.hasOwnProperty("w_" + w))
+            return JSON.parse(reportDb_ar.nflSchedule.ar["w_" + w]);
+    }catch(e){}
+    try{
+        if(typeof cacheResponse === "function" && typeof cacheDaily !== "undefined"){
+            var c = cacheResponse("cache_nflSchedule-" + w + "_" + year + "_" + cacheDaily);
+            if(c !== false && c) return JSON.parse(c);
+        }
+    }catch(e){}
+    try{
+        if(typeof reportNflSchedule_ar !== "undefined" && reportNflSchedule_ar["w_" + w]) return reportNflSchedule_ar["w_" + w];
+    }catch(e){}
+    return null;
+}
+var mflBoxNflScheduleStore = {};
+async function mflBoxFetchNflSchedule(w){
+    if(mflBoxNflScheduleStore["w_" + w]) return mflBoxNflScheduleStore["w_" + w];
+    var cached = mflBoxCachedNflSchedule(w);
+    if(cached) return (mflBoxNflScheduleStore["w_" + w] = cached);
+    if(typeof reportNflScheduleAPI === "function" && typeof reportNflSchedule_ar !== "undefined"){
+        try{ await reportNflScheduleAPI(w); if(reportNflSchedule_ar["w_" + w]) return (mflBoxNflScheduleStore["w_" + w] = reportNflSchedule_ar["w_" + w]); }catch(e){}
+    }
+    var r = await fetch(`${mflBoxBase()}/${year}/export?TYPE=nflSchedule&W=${w}&JSON=1`);
+    if(!r.ok) throw new Error("nflSchedule fetch failed");
+    return (mflBoxNflScheduleStore["w_" + w] = await r.json());
+}
+async function mflBoxFetchProjectedScores(w){
+    if(typeof reportProjectedScoresAPI === "function" && typeof reportProjectedScores_ar !== "undefined"){
+        try{ await reportProjectedScoresAPI(w); if(reportProjectedScores_ar["w_" + w]) return reportProjectedScores_ar["w_" + w]; }catch(e){}
+    }
+    var r = await fetch(`${mflBoxBase()}/${year}/export?TYPE=projectedScores&L=${league_id}&W=${w}&JSON=1`);
+    if(!r.ok) throw new Error("projectedScores fetch failed");
+    return await r.json();
+}
+
 if(void 0 === mini_offseason_hide) var mini_offseason_hide = !1;
 if(void 0 === deactivate_all_offseason) var deactivate_all_offseason = !1;
 if(is_offseason && mini_offseason_hide || is_offseason && deactivate_all_offseason) $("#MFLBoxWrapper").parent(".mobile-wrap").remove(), $("#MFLBoxWrapper").remove(), console.log("Offseason - Mini Boxscores Script");
@@ -129,19 +168,14 @@ else
     }
     async function doMFLBoxNFLWeek()
     {
-        if(reportDbSupported && !dbDisabled)
-        {
-            if(reportDb_ar.nflSchedule.timestamp === cacheDaily && reportDb_ar.nflSchedule.ar.hasOwnProperty("w_" + mflBoxActiveWeek)) return doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = JSON.parse(reportDb_ar.nflSchedule.ar["w_" + mflBoxActiveWeek]).nflSchedule), !0
-        }
-        else if(!1 !== cacheResponse("cache_nflSchedule-" + mflBoxActiveWeek + "_" + year + "_" + cacheDaily)) return doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = JSON.parse(cacheResponse("cache_nflSchedule-" + mflBoxActiveWeek + "_" + year + "_" + cacheDaily)).nflSchedule), !0;
-        mflBoxDbg && (mflBoxDbgDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + mflBoxActiveWeek) : console.log("Api Call"));
         try
         {
-            await reportNflScheduleAPI(mflBoxActiveWeek), doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = reportNflSchedule_ar["w_" + mflBoxActiveWeek].nflSchedule)
+            var d = await mflBoxFetchNflSchedule(mflBoxActiveWeek);
+            doMFLBoxNFLWeek_response(mflBoxJSON_nflSchedule = d.nflSchedule);
         }
         catch (e)
         {
-            console.log("Error: doMFLBoxNFLWeek")
+            console.log("Error: doMFLBoxNFLWeek", e)
         }
     }
 
@@ -174,9 +208,8 @@ else
             mflBoxDbg && (mflBoxDbgDetail ? console.log(`Api Call: projectedScores App:Mini-Boxscore Week:${mflBoxActiveWeek}`) : console.log("Api Call"));
             try
             {
-                await reportProjectedScoresAPI(mflBoxActiveWeek);
-                var e = "w_" + mflBoxActiveWeek;
-                mflBoxJSON_projectedScoresWeek[`w_${mflBoxActiveWeek}`] = reportProjectedScores_ar[e], mflBoxJSON_projectedScores = reportProjectedScores_ar[e]
+                var ps = await mflBoxFetchProjectedScores(mflBoxActiveWeek);
+                mflBoxJSON_projectedScoresWeek[`w_${mflBoxActiveWeek}`] = ps, mflBoxJSON_projectedScores = ps
             }
             catch (e)
             {
@@ -187,7 +220,7 @@ else
 
     function doMFLBoxArrays()
     {
-        for(var e in mflBox_players = new Array, mflBox_player_fid_tracker = new Array, mflBox_matchups = new Array, mflBox_nflSchedule = new Array, mflBox_nflOpponents = new Array, mflBoxIsAllPlay = !1, mflBoxFranchise = new Array, mflBoxPlayerProjected = new Array, reportStandingsFid_ar)
+        for(var e in mflBox_players = new Array, mflBox_player_fid_tracker = new Array, mflBox_matchups = new Array, mflBox_nflSchedule = new Array, mflBox_nflOpponents = new Array, mflBoxIsAllPlay = !1, mflBoxFranchise = new Array, mflBoxPlayerProjected = new Array, (typeof reportStandingsFid_ar !== "undefined" ? reportStandingsFid_ar : {}))
             if(reportStandingsFid_ar.hasOwnProperty(e))
             {
                 var a = "0",
@@ -196,9 +229,9 @@ else
                 reportStandingsFid_ar[e].hasOwnProperty("w") && (a = reportStandingsFid_ar[e].w), 
                 reportStandingsFid_ar[e].hasOwnProperty("l") && (o = reportStandingsFid_ar[e].l), 
                 reportStandingsFid_ar[e].hasOwnProperty("t") && (t = reportStandingsFid_ar[e].t), 
-                franchiseDatabase["fid_" + e].record = t === "0" || t === 0
+                franchiseDatabase["fid_" + e] && (franchiseDatabase["fid_" + e].record = t === "0" || t === 0
     ? `(${a}-${o})`
-    : `(${a}-${o}-${t})`;
+    : `(${a}-${o}-${t})`);
 
             } if(mflBoxJSON_matchups.hasOwnProperty("matchup"))
         {
@@ -565,75 +598,20 @@ else
     {
         mflBoxMFLSchedule && mflBoxActiveWeek > mflBoxEndWeek && (mflBoxActiveWeek = mflBoxEndWeek), jQuery("#MFLBoxWeekCell").html("Wk " + mflBoxActiveWeek), mflBoxMFLSchedule ? mflBoxActiveWeek > mflBoxStartWeek ? jQuery(".MFLBoxArrowLeft").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowLeft").addClass("MFLBoxArrowFaded") : mflBoxActiveWeek > 1 ? jQuery(".MFLBoxArrowLeft").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowLeft").addClass("MFLBoxArrowFaded");
         let e = !1;
-        var a = !1;
-        if(reportDbSupported && !dbDisabled)
+        try
         {
-            if(reportDb_ar.nflSchedule.timestamp === cacheDaily && reportDb_ar.nflSchedule.ar.hasOwnProperty("w_" + (mflBoxActiveWeek + 1)))
+            var o = await mflBoxFetchNflSchedule(mflBoxActiveWeek + 1);
+            if(o && o.nflSchedule && (!o.nflSchedule.week || parseInt(o.nflSchedule.week) === mflBoxActiveWeek + 1))
             {
-                a = !0;
-                var o = JSON.parse(reportDb_ar.nflSchedule.ar["w_" + (mflBoxActiveWeek + 1)]);
-                try
-                {
-                    o.nflSchedule.matchup.length > 0 && (e = !0)
-                }
-                catch (e)
-                {}
-                try
-                {
-                    o.nflSchedule.matchup.team.length > 0 && (e = !0)
-                }
-                catch (e)
-                {}
-                e ? jQuery(".MFLBoxArrowRight").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowRight").addClass("MFLBoxArrowFaded")
+                var m = o.nflSchedule.matchup;
+                (m && (m.length > 0 || (m.team && m.team.length > 0))) && (e = !0)
             }
         }
-        else if(!1 !== cacheResponse("cache_nflSchedule-" + (mflBoxActiveWeek + 1) + "_" + year + "_" + cacheDaily))
+        catch (err)
         {
-            a = !0;
-            o = JSON.parse(cacheResponse("cache_nflSchedule-" + (mflBoxActiveWeek + 1) + "_" + year + "_" + cacheDaily));
-            try
-            {
-                o.nflSchedule.matchup.length > 0 && (e = !0)
-            }
-            catch (e)
-            {}
-            try
-            {
-                o.nflSchedule.matchup.team.length > 0 && (e = !0)
-            }
-            catch (e)
-            {}
-            e ? jQuery(".MFLBoxArrowRight").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowRight").addClass("MFLBoxArrowFaded")
+            console.log("No Schedule For NFL Week Requested")
         }
-        if(!a)
-        {
-            mflBoxDbg && (mflBoxDbgDetail ? console.log("Api Call: nflSchedule App:Mini-Boxscore Week:" + (mflBoxActiveWeek + 1)) : console.log("Api Call"));
-            try
-            {
-                await reportNflScheduleAPI(mflBoxActiveWeek + 1);
-                var t = "w_" + (mflBoxActiveWeek + 1);
-                if(parseInt(reportNflSchedule_ar[t].nflSchedule.week) === mflBoxActiveWeek + 1)
-                {
-                    try
-                    {
-                        reportNflSchedule_ar[t].nflSchedule.matchup.length > 0 && (e = !0)
-                    }
-                    catch (e)
-                    {}
-                    try
-                    {
-                        reportNflSchedule_ar[t].nflSchedule.matchup.team.length > 0 && (e = !0)
-                    }
-                    catch (e)
-                    {}
-                }
-                e ? jQuery(".MFLBoxArrowRight").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowRight").addClass("MFLBoxArrowFaded")
-            }
-            catch (e)
-            {
-                console.log("No Schedule For NFL Week Requested"), jQuery(".MFLBoxArrowRight").addClass("MFLBoxArrowFaded")
-            }
-        }
+        e ? jQuery(".MFLBoxArrowRight").removeClass("MFLBoxArrowFaded") : jQuery(".MFLBoxArrowRight").addClass("MFLBoxArrowFaded")
     }
 
     function mflBoxExpand(e, a)
@@ -1367,7 +1345,14 @@ else
     function mflBoxLeagueSettings()
     {
         mflBoxStartWeek = startWeek, mflBoxLastRegularSeasonWeek = standingsEndWeek, mflBoxEndWeek = void 0 === endWeek ? 18 : endWeek, completedWeek === liveScoringWeek ? (mflBoxCurrentWeek = completedWeek, mflBoxCurrentLiveScoring = !mflBoxCheckWeeklyResultsForScore(mflBoxCurrentWeek)) : (mflBoxCurrentWeek = liveScoringWeek, mflBoxCurrentLiveScoring = !0), mflBoxCurrentWeek > mflBoxEndWeek && (mflBoxCurrentWeek = mflBoxEndWeek, mflBoxCurrentLiveScoring = !1), 0 === liveScoringWeek && (mflBoxCurrentLiveScoring = !1), mflBoxCurrentWeek < 1 && (mflBoxCurrentWeek = 1), mflBoxActiveWeek = mflBoxCurrentWeek;
-        for(var e = 0; e < reportNflByeWeeks_ar.nflByeWeeks.team.length; e++) mflBox_byeWeek[reportNflByeWeeks_ar.nflByeWeeks.team[e].id] = parseInt(reportNflByeWeeks_ar.nflByeWeeks.team[e].bye_week)
+        try
+        {
+    for(var e = 0; e < reportNflByeWeeks_ar.nflByeWeeks.team.length; e++) mflBox_byeWeek[reportNflByeWeeks_ar.nflByeWeeks.team[e].id] = parseInt(reportNflByeWeeks_ar.nflByeWeeks.team[e].bye_week)
+        }
+        catch (e)
+        {
+            console.log("Mini-Boxscore: NFL bye weeks unavailable")
+        }
     }
 
     function triggerReportMflBox()
